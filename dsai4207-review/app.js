@@ -9,6 +9,7 @@
     ...(window.QBANK_CALC||[]).map(q=>({...q, cat:'calc'})),
   ];
   const BY_ID = Object.fromEntries(ALL.map(q=>[q.id,q]));
+  const CHEATS = window.CHEATS||[];
 
   const CATS = {
     tf:      {name:'判断题', en:'True / False', icon:'T/F', c:'#4dd8e6', cb:'rgba(77,216,230,.12)', part:'Part 1 · 每题 1 分'},
@@ -54,6 +55,8 @@
 
   let view='home', filterCat='all', filterLec=0, searchKw='', quizQueue=[], quizIdx=0, quizAnswered=false, quizSel=[], quizGrade=null;
   let examMode=false, examAnswers={}, examIdx=0, examStart=0, examTimer=null;
+  let cheatLec=0, cheatKw='';
+  let aiDraft='', aiLecture=0, aiAnswer='', aiError='', aiLoading=false, aiLastQuestion='';
 
   function go(v){
     // 离开考试时重置考试态，避免点导航后被困在考试界面
@@ -88,6 +91,8 @@
     else if(view==='wrong')m.innerHTML=pageList('wrong');
     else if(view==='star')m.innerHTML=pageList('star');
     else if(view==='stats')m.innerHTML=pageStats();
+    else if(view==='cheats')m.innerHTML=pageCheats();
+    else if(view==='ai')m.innerHTML=pageAI();
     typeset(m);
     bind();
   }
@@ -113,6 +118,8 @@
         <div class="hero-meta"><span>📘 ${total()} 道改写/扩充题</span><span>🎯 4 大题型 · 对齐真题结构</span><span>🌏 中英双语</span><span>💾 进度自动保存</span></div>
         <div style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="startCat('all')">开始刷题 →</button>
+          <button class="btn btn-ghost" onclick="go('cheats')">⚡ 知识点速记</button>
+          <button class="btn btn-ghost" onclick="go('ai')">🤖 AI 助教</button>
           <button class="btn btn-ghost" onclick="startExam()">📝 模拟考试（100 分 / 120 分钟）</button>
         </div>
       </div>
@@ -481,6 +488,102 @@
     </div>`;
   }
 
+  // ---------- 知识点速记 ----------
+  function filteredCheats(){
+    const kw=cheatKw.trim().toLowerCase();
+    return CHEATS.map(c=>({
+      ...c,
+      items:(c.items||[]).filter(it=>!kw||[it.t,it.en,it.zh,it.f,it.tipEn,it.tipZh].join(' ').toLowerCase().includes(kw))
+    })).filter(c=>(!cheatLec||c.lec===Number(cheatLec))&&c.items.length);
+  }
+  function pageCheats(){
+    const list=filteredCheats();
+    const totalItems=CHEATS.reduce((n,c)=>n+(c.items||[]).length,0);
+    const lecSel=`<select class="input" onchange="setCheatLec(this.value)"><option value="0">全部 Lecture / All lectures</option>${CHEATS.map(c=>`<option value="${c.lec}" ${Number(cheatLec)===c.lec?'selected':''}>Lecture ${c.lec} · ${esc(c.title)}</option>`).join('')}</select>`;
+    const search=`<input class="input" placeholder="搜索知识点 / Search cheats…" value="${escAttr(cheatKw)}" oninput="setCheatSearch(this.value)">`;
+    const cards=list.length?list.map(c=>`<div class="cheat-sec">
+      <div class="cheat-sec-head"><h2>Lecture ${c.lec}</h2><span>${esc(c.title)}</span><b>${c.items.length} 条</b></div>
+      <div class="cheat-grid">${c.items.map(it=>`<div class="cheat-card">
+        <div class="cheat-title">${esc(it.t)}</div>
+        <div class="cheat-en"><span>EN</span>${esc(it.en)}</div>
+        <div class="cheat-zh"><span>中</span>${esc(it.zh)}</div>
+        ${it.f?`<div class="cheat-formula">${esc(it.f)}</div>`:''}
+        <div class="cheat-tips">
+          <div><b>Tip</b> ${esc(it.tipEn)}</div>
+          <div><b>提示</b> ${esc(it.tipZh)}</div>
+        </div>
+      </div>`).join('')}</div>
+    </div>`).join(''):`<div class="card list-empty"><div class="ico">🔎</div><div>没有匹配的知识点 / No matching notes</div></div>`;
+    return `<div class="page">
+      <div class="page-head"><div class="eyebrow">Cheat sheet</div><h1>知识点速记</h1><p>按 Lecture 整合解题时真正用得到的定义、公式、判断依据和陷阱。中英双语，点击导航或搜索即可定位。</p></div>
+      <div class="toolbar">${lecSel}${search}<div class="spacer"></div><span class="badge-count">${totalItems} 条知识点</span></div>
+      ${cards}
+    </div>`;
+  }
+  function setCheatLec(n){cheatLec=Number(n)||0;render();window.scrollTo({top:0,behavior:'smooth'})}
+  function setCheatSearch(v){
+    cheatKw=v;
+    const m=document.getElementById('main');m.innerHTML=pageCheats();typeset(m);bind();
+    const inp=m.querySelector('input[placeholder^="搜索知识点"]');if(inp){inp.focus();inp.setSelectionRange(v.length,v.length)}
+  }
+
+  // ---------- AI 助教 ----------
+  function pageAI(){
+    const isWorkBuddy=window.location&&/workbuddy\.host/.test(window.location.hostname);
+    const quick=[
+      ['解释 injection 与 jailbreak 的区别', '用英文解释，再给中文对照'],
+      ['给我一道 RoPE 相关计算题', '先给题，再给详细解析'],
+      ['KV cache 为什么能加速 decode', '用中英双语解释'],
+      ['AdamW 和 Adam+L2 有什么不同', '给一个数值例子']
+    ];
+    const qhtml=quick.map(x=>`<button class="chip" onclick="aiQuick('${escAttr(x[0])}')">${esc(x[0])}</button>`).join('');
+    const answer=aiLoading?`<div class="ai-loading">AI 正在思考 / Thinking…</div>`:
+      aiError?`<div class="ai-error"><b>出错了 / Error</b><div>${esc(aiError)}</div></div>`:
+      aiAnswer?`<div class="ai-answer">${esc(aiAnswer)}</div>`:
+      `<div class="ai-empty">答案会显示在这里。AI 只会辅助复习，关键结论请回到讲义和 Feedback 核对。</div>`;
+    return `<div class="page">
+      <div class="page-head"><div class="eyebrow">AI tutor</div><h1>AI 助教</h1><p>把这道题或这个知识点问清楚。AI 会结合 DSAI4207 的知识范围回答，中英双语都可以。</p></div>
+      ${isWorkBuddy?`<div class="ai-notice"><b>当前是 WorkBuddy 静态备用链接</b><div>这个链接不能运行服务端 AI 接口。请在 Vercel 链接使用 AI 助教，或按 README 配置 DeepSeek 后部署。</div></div>`:''}
+      <div class="ai-layout">
+        <div class="card ai-panel">
+          <div class="ai-label">1 · 选择上下文 / Context</div>
+          <select class="input" onchange="setAILecture(this.value)"><option value="0">整门课 / Whole course</option>${CHEATS.map(c=>`<option value="${c.lec}" ${Number(aiLecture)===c.lec?'selected':''}>Lecture ${c.lec} · ${esc(c.title.split(' / ')[0])}</option>`).join('')}</select>
+          <div class="ai-label">2 · 快捷问题 / Quick prompts</div>
+          <div class="chip-row">${qhtml}</div>
+          <div class="ai-label">3 · 你的问题 / Your question</div>
+          <textarea id="aiQuestion" class="ai-input" placeholder="例如：为什么因果掩码要屏蔽未来位置？请用中英双语解释。" oninput="setAIDraft(this.value)">${escAttr(aiDraft)}</textarea>
+          <div class="ai-actions">
+            <button class="btn btn-primary" onclick="askAI()" ${aiLoading?'disabled':''}>${aiLoading?'生成中…':'提问 / Ask AI'}</button>
+            <button class="btn btn-ghost" onclick="clearAI()">清空 / Clear</button>
+          </div>
+          <div class="ai-foot">API key 只保存在 Vercel 环境变量中，不会出现在网页源码里。</div>
+        </div>
+        <div class="card ai-result">
+          <div class="ai-label">回答 / Answer</div>
+          ${aiLastQuestion?`<div class="ai-q"><b>你问了 / Asked</b><div>${esc(aiLastQuestion)}</div></div>`:''}
+          ${answer}
+        </div>
+      </div>
+    </div>`;
+  }
+  function setAIDraft(v){aiDraft=v}
+  function setAILecture(v){aiLecture=Number(v)||0}
+  function aiQuick(q){aiDraft=q;render();const el=document.getElementById('aiQuestion');if(el){el.focus();el.setSelectionRange(q.length,q.length)}}
+  function clearAI(){aiDraft='';aiAnswer='';aiError='';aiLastQuestion='';render()}
+  async function askAI(){
+    const q=(aiDraft||'').trim();
+    if(!q){toast('请先输入问题 / Enter a question first');return}
+    aiLastQuestion=q;aiError='';aiAnswer='';aiLoading=true;render();
+    try{
+      const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,lecture:Number(aiLecture)||0})});
+      const data=await r.json().catch(()=>({error:'Invalid response from AI service / AI 服务返回格式错误'}));
+      if(!r.ok)throw new Error(data.error||('Request failed / 请求失败，HTTP '+r.status));
+      aiAnswer=data.answer||'';
+      if(!aiAnswer)throw new Error('Empty answer from AI service / AI 返回为空');
+    }catch(e){aiError=e&&e.message?e.message:String(e)}
+    finally{aiLoading=false;render();}
+  }
+
   // ---------- 事件绑定 ----------
   function bind(){
     // 目前全部使用内联 onclick，保留此函数以便扩展
@@ -490,6 +593,7 @@
   Object.assign(window,{go,startCat,startExam,startQueue,openOne,removeWrong,toggleStar,
     setCat,setLec,setSearch,startFiltered,restartQuiz,pickOpt,submitAnswer,gradeCalc,nextQ,
     examPick,examGo,finishExam,quitExam,resetProgress,
+    setCheatLec,setCheatSearch,setAIDraft,setAILecture,aiQuick,clearAI,askAI,
     // 测试/调试用只读快照
     _state:()=>({queue:quizQueue.slice(),idx:quizIdx,answered:quizAnswered,exam:examMode}),
     _esc:esc,_typeset:typeset});
