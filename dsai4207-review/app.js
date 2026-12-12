@@ -30,6 +30,20 @@
     return v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function escAttr(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function formatAIAnswer(s){
+    let v=String(s==null?'':s);
+    v=v.replace(/\*\*|__/g,'');
+    v=v.replace(/\$\$?([^$]+?)\$\$?/g,function(m,x){return x});
+    v=v.replace(/\$/g,'');
+    v=v.replace(/\\(?:left|right|displaystyle|text|mathrm|mathbf)\b/g,'');
+    v=v.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,'$1/$2');
+    v=v.replace(/\\times|\\cdot/g,'×').replace(/\\mid/g,'|').replace(/\\le/g,'≤').replace(/\\ge/g,'≥');
+    v=v.replace(/\\approx/g,'≈').replace(/\\sum/g,'Σ').replace(/\\prod/g,'∏').replace(/\\sqrt/g,'√').replace(/\\top/g,'ᵀ');
+    v=v.replace(/\\theta/g,'θ').replace(/\\lambda/g,'λ').replace(/\\eta/g,'η').replace(/\\beta/g,'β').replace(/\\alpha/g,'α').replace(/\\sigma/g,'σ').replace(/\\pi/g,'π');
+    v=v.replace(/[{}]/g,'').replace(/\\\s*/g,'');
+    v=v.replace(/^\s*[-*]\s+/gm,'• ');
+    return v.replace(/\n{3,}/g,'\n\n').trim();
+  }
   // 把 $...$ 交给 KaTeX 排版（只处理文本节点，不碰标签与属性）
   function typeset(root){
     if(!window.katex||!document.createTreeWalker)return;
@@ -57,6 +71,7 @@
   let examMode=false, examAnswers={}, examIdx=0, examStart=0, examTimer=null;
   let cheatLec=0, cheatKw='';
   let aiDraft='', aiLecture=0, aiAnswer='', aiError='', aiLoading=false, aiLastQuestion='';
+  let aiOpen=false, aiPanelDraft='', aiPanelLecture=0, aiPanelAnswer='', aiPanelError='', aiPanelLoading=false, aiPanelLast='';
 
   function go(v){
     // 离开考试时重置考试态，避免点导航后被困在考试界面
@@ -95,6 +110,7 @@
     else if(view==='ai')m.innerHTML=pageAI();
     typeset(m);
     bind();
+    renderAIWidget();
   }
 
   // ---------- 首页 ----------
@@ -119,7 +135,7 @@
         <div style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="startCat('all')">开始刷题 →</button>
           <button class="btn btn-ghost" onclick="go('cheats')">⚡ 知识点速记</button>
-          <button class="btn btn-ghost" onclick="go('ai')">🤖 AI 助教</button>
+          <button class="btn btn-ghost" onclick="toggleAIPanel()">🤖 AI 助教</button>
           <button class="btn btn-ghost" onclick="startExam()">📝 模拟考试（100 分 / 120 分钟）</button>
         </div>
       </div>
@@ -570,15 +586,74 @@
   function setAILecture(v){aiLecture=Number(v)||0}
   function aiQuick(q){aiDraft=q;render();const el=document.getElementById('aiQuestion');if(el){el.focus();el.setSelectionRange(q.length,q.length)}}
   function clearAI(){aiDraft='';aiAnswer='';aiError='';aiLastQuestion='';render()}
+  function contextForAI(){
+    const parts=[];
+    if(view==='practice'&&quizQueue[quizIdx]){
+      const q=quizQueue[quizIdx];
+      parts.push('Lecture '+q.lec+' · '+q.topic,'Question: '+q.q,'中文题干: '+q.qzh);
+    }else if(view==='cheats'){
+      parts.push('Cheat sheet page'+(cheatLec?' Lecture '+cheatLec:''));
+      if(cheatKw)parts.push('Search keyword: '+cheatKw);
+    }else if(view==='wrong'||view==='star'){
+      parts.push(view==='wrong'?'Wrong-answer book':'Starred question list');
+    }
+    return parts.join(' | ').slice(0,1200);
+  }
+  function effectiveLecture(){
+    if(aiPanelLecture)return Number(aiPanelLecture);
+    if(view==='practice'&&quizQueue[quizIdx])return quizQueue[quizIdx].lec;
+    if(view==='cheats'&&cheatLec)return Number(cheatLec);
+    return 0;
+  }
+  function renderAIWidget(){
+    const root=document.getElementById('ai-widget-root');
+    if(!root)return;
+    const quick=[
+      ['简短解释 RNN','解释 injection vs jailbreak'],
+      ['RoPE 怎么算','KV cache 为什么快'],
+      ['AdamW 区别','一句话讲 F1']
+    ];
+    const panel=aiOpen?`<div class="ai-fab-panel">
+      <div class="ai-fab-head"><div><b>AI 助教</b><span>Cheat-note tutor</span></div><button class="ai-fab-close" onclick="toggleAIPanel()">×</button></div>
+      <div class="ai-fab-body">
+        <select class="input ai-fab-select" onchange="setAIPanelLecture(this.value)"><option value="0">当前页面上下文 / Auto</option>${CHEATS.map(c=>`<option value="${c.lec}" ${Number(aiPanelLecture)===c.lec?'selected':''}>Lecture ${c.lec}</option>`).join('')}</select>
+        <div class="ai-fab-chips">${quick.map(q=>`<button class="chip" onclick="aiPanelQuick('${escAttr(q)}')">${esc(q)}</button>`).join('')}</div>
+        <textarea class="ai-fab-input" placeholder="直接问，比如：RNN 瓶颈一句话" oninput="setAIPanelDraft(this.value)">${escAttr(aiPanelDraft)}</textarea>
+        <div class="ai-fab-actions"><button class="btn btn-primary btn-sm" onclick="askAIPanel()" ${aiPanelLoading?'disabled':''}>${aiPanelLoading?'生成中…':'提问'}</button><button class="btn btn-ghost btn-sm" onclick="clearAIPanel()">清空</button></div>
+        ${aiPanelLast?`<div class="ai-fab-asked"><b>你问了</b><div>${esc(aiPanelLast)}</div></div>`:''}
+        ${aiPanelLoading?`<div class="ai-fab-answer ai-loading">思考中…</div>`:aiPanelError?`<div class="ai-fab-answer ai-error">${esc(aiPanelError)}</div>`:aiPanelAnswer?`<div class="ai-fab-answer">${esc(aiPanelAnswer)}</div>`:`<div class="ai-fab-answer ai-empty">回答会显示在这里。默认短答案，中英双语。</div>`}
+      </div>
+    </div>`:'';
+    root.innerHTML=panel+`<button class="ai-fab" onclick="toggleAIPanel()" aria-label="AI tutor">${aiOpen?'×':'AI'}</button>`;
+    typeset(root);
+  }
+  function toggleAIPanel(){aiOpen=!aiOpen;renderAIWidget();if(aiOpen){const el=document.querySelector('.ai-fab-input');if(el)el.focus()}}
+  function setAIPanelDraft(v){aiPanelDraft=v}
+  function setAIPanelLecture(v){aiPanelLecture=Number(v)||0}
+  function aiPanelQuick(q){aiPanelDraft=q;renderAIWidget();const el=document.querySelector('.ai-fab-input');if(el){el.focus();el.setSelectionRange(q.length,q.length)}}
+  function clearAIPanel(){aiPanelDraft='';aiPanelAnswer='';aiPanelError='';aiPanelLast='';renderAIWidget()}
+  async function askAIPanel(){
+    const q=(aiPanelDraft||'').trim();
+    if(!q){toast('请先输入问题 / Enter a question first');return}
+    aiPanelLast=q;aiPanelAnswer='';aiPanelError='';aiPanelLoading=true;renderAIWidget();
+    try{
+      const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,lecture:effectiveLecture(),context:contextForAI()})});
+      const data=await r.json().catch(()=>({error:'AI 服务返回格式错误 / Invalid response'}));
+      if(!r.ok)throw new Error(data.error||('请求失败 HTTP '+r.status));
+      aiPanelAnswer=formatAIAnswer(data.answer||'');
+      if(!aiPanelAnswer)throw new Error('AI 返回为空 / Empty answer');
+    }catch(e){aiPanelError=e&&e.message?e.message:String(e)}
+    finally{aiPanelLoading=false;renderAIWidget()}
+  }
   async function askAI(){
     const q=(aiDraft||'').trim();
     if(!q){toast('请先输入问题 / Enter a question first');return}
     aiLastQuestion=q;aiError='';aiAnswer='';aiLoading=true;render();
     try{
-      const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,lecture:Number(aiLecture)||0})});
+      const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,lecture:Number(aiLecture)||0,context:contextForAI()})});
       const data=await r.json().catch(()=>({error:'Invalid response from AI service / AI 服务返回格式错误'}));
       if(!r.ok)throw new Error(data.error||('Request failed / 请求失败，HTTP '+r.status));
-      aiAnswer=data.answer||'';
+      aiAnswer=formatAIAnswer(data.answer||'');
       if(!aiAnswer)throw new Error('Empty answer from AI service / AI 返回为空');
     }catch(e){aiError=e&&e.message?e.message:String(e)}
     finally{aiLoading=false;render();}
@@ -594,6 +669,8 @@
     setCat,setLec,setSearch,startFiltered,restartQuiz,pickOpt,submitAnswer,gradeCalc,nextQ,
     examPick,examGo,finishExam,quitExam,resetProgress,
     setCheatLec,setCheatSearch,setAIDraft,setAILecture,aiQuick,clearAI,askAI,
+    toggleAIPanel,setAIPanelDraft,setAIPanelLecture,aiPanelQuick,clearAIPanel,askAIPanel,
+    formatAIAnswer,
     // 测试/调试用只读快照
     _state:()=>({queue:quizQueue.slice(),idx:quizIdx,answered:quizAnswered,exam:examMode}),
     _esc:esc,_typeset:typeset});

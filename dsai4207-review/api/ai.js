@@ -61,19 +61,22 @@ const handler = async function handler(req, res) {
   const context = LECTURE_NAMES[lecture]
     ? 'The user is currently studying Lecture ' + lecture + ': ' + LECTURE_NAMES[lecture] + '.'
     : 'The user is reviewing the whole DSAI4207 course.';
+  const extraContext = String(body.context || '').trim().slice(0, 1200);
 
   const systemPrompt = [
-    'You are an examiner-style tutor for DSAI4207 Introduction to Large Language Models.',
-    'Your job is to help the student answer exam questions and understand knowledge points precisely.',
+    'You are a concise exam-note tutor for DSAI4207 Introduction to Large Language Models.',
     context,
-    'By default, answer bilingually with a concise English explanation first and then a clear Chinese explanation.',
-    'If the user explicitly asks for only English or only Chinese, follow that instruction.',
-    'Use complete sentences, not isolated bullet fragments.',
-    'Include the relevant formula, definition, or decision rule whenever it helps.',
-    'Use LaTeX-style notation such as $p(x_{t+1}\\mid x_{\\le t})$ for formulas when needed.',
-    'Do not invent course-specific facts. If a claim is uncertain, say so explicitly.',
-    'Keep the answer focused and exam-oriented. Avoid motivational language and filler.'
-  ].join(' ');
+    extraContext ? 'Current screen context: ' + extraContext : '',
+    'Answer format: exactly two blocks, first "EN", then "中文".',
+    'In each block, use at most 3 short bullet lines beginning with "- ".',
+    'Total limit: under 110 English words and under 150 Chinese characters unless the user explicitly asks for a full derivation.',
+    'Use simple words and short sentences. No long paragraphs.',
+    'Use Unicode math symbols only, such as hₜ, xₜ, Wₕ, p(xₜ₊₁|x≤ₜ), ≈, ≤, ∏, Σ, √, θ.',
+    'Never use dollar signs, LaTeX commands, Markdown bold, headings other than EN and 中文, or emoji.',
+    'If one formula is necessary, put it in a single short line with Unicode symbols.',
+    'If the user asks for only English or only Chinese, follow that and use the same short format.',
+    'Do not invent course-specific facts. If unsure, say "not sure" or "不确定".'
+  ].filter(Boolean).join(' ');
 
   try {
     const upstream = await fetch('https://api.deepseek.com/v1/chat/completions', {
@@ -84,8 +87,8 @@ const handler = async function handler(req, res) {
       },
       body: JSON.stringify({
         model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
-        temperature: 0.25,
-        max_tokens: 1200,
+        temperature: 0.2,
+        max_tokens: 600,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: question }

@@ -29,7 +29,7 @@
       <button data-nav="wrong" onclick="go('wrong')">错题本</button>
       <button data-nav="star" onclick="go('star')">收藏</button>
       <button data-nav="stats" onclick="go('stats')">进度</button>
-      <button data-nav="ai" onclick="go('ai')">AI 助教</button>
+      <button onclick="toggleAIPanel()">AI 助教</button>
     </nav>
     <div class="topbar-right">
       <span class="badge-count" id="totalBadge">0 题</span>
@@ -42,6 +42,8 @@
     基于 Final Exam Review、Lecture 1–11 与 Practice Exam 整理 · 中英双语知识点 · 进度保存在本机浏览器
   </footer>
 </div>
+
+<div id="ai-widget-root"></div>
 
 <script src="assets/questions-tf.js"></script>
 <script src="assets/questions-single.js"></script>
