@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSAI4207 · 期末刷题复习站</title>
+<meta name="description" content="HKPolyU DSAI4207 Introduction to Large Language Model 期末复习：按真题题型刷题，中英双语知识点提示与详解。">
+<link rel="stylesheet" href="styles.css">
+<!-- 数学公式排版：KaTeX（纯 CDN，无需构建） -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div id="app">
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="brand" onclick="go('home')">
+      <div class="brand-mark">AI</div>
+      <div>
+        <div class="brand-title">DSAI4207 <span>复习站</span></div>
+        <div class="brand-sub">Introduction to Large Language Model · Final Review</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button data-nav="home" onclick="go('home')">总览</button>
+      <button data-nav="practice" onclick="go('practice')">刷题</button>
+      <button data-nav="wrong" onclick="go('wrong')">错题本</button>
+      <button data-nav="star" onclick="go('star')">收藏</button>
+      <button data-nav="stats" onclick="go('stats')">进度</button>
+    </nav>
+    <div class="topbar-right">
+      <span class="badge-count" id="totalBadge">0 题</span>
+    </div>
+  </header>
+
+  <main id="main"></main>
+
+  <footer class="footer">
+    基于 Final Exam Review、Lecture 1–11 与 Practice Exam 整理 · 中英双语知识点 · 进度保存在本机浏览器
+  </footer>
+</div>
+
+<script src="assets/questions-tf.js"></script>
+<script src="assets/questions-single.js"></script>
+<script src="assets/questions-multiple.js"></script>
+<script src="assets/questions-calc.js"></script>
+<script src="assets/math.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
