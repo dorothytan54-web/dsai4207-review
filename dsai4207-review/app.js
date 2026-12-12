@@ -12,10 +12,10 @@
   const CHEATS = window.CHEATS||[];
 
   const CATS = {
-    tf:      {name:'判断题', en:'True / False', icon:'T/F', c:'#4dd8e6', cb:'rgba(77,216,230,.12)', part:'Part 1 · 每题 1 分'},
-    single:  {name:'单选题', en:'Single Choice', icon:'A', c:'#7c8cff', cb:'rgba(124,140,255,.14)', part:'Part 2A · 每题 2 分'},
-    multiple:{name:'多选题', en:'Multiple Choice', icon:'A+', c:'#ffc857', cb:'rgba(255,200,87,.12)', part:'Part 2B · 选全且仅选对才得分'},
-    calc:    {name:'计算与简答', en:'Calculations & Short Answers', icon:'∑', c:'#3ddc97', cb:'rgba(61,220,151,.12)', part:'Part 3 · 共 40 分'},
+    tf:      {name:'判断题', en:'True / False', icon:'T/F', c:'#3aa8bf', cb:'rgba(190,232,215,.38)', part:'Part 1 · 每题 1 分'},
+    single:  {name:'单选题', en:'Single Choice', icon:'A', c:'#7666d9', cb:'rgba(207,224,255,.48)', part:'Part 2A · 每题 2 分'},
+    multiple:{name:'多选题', en:'Multiple Choice', icon:'A+', c:'#c9932e', cb:'rgba(247,223,155,.42)', part:'Part 2B · 选全且仅选对才得分'},
+    calc:    {name:'计算与简答', en:'Calculations & Short Answers', icon:'∑', c:'#3aa783', cb:'rgba(188,232,211,.42)', part:'Part 3 · 共 40 分'},
   };
 
   // ---------- 状态持久化 ----------
