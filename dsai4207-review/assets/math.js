@@ -132,5 +132,61 @@
     return s;
   }
 
+  // 速记卡里的公式是教学缩写写法，用精确映射转成规范 TeX。
+  var CHEAT_TEX = {
+    'pθ(x(t+1)|x≤t)': '$p_\\theta(x_{t+1}\\mid x_{\\le t})$',
+    'P(x1:T)=∏p(xt|x<t) ; p(xt|x<t)≈p(xt|xt-k:t-1)': '$P(x_{1:T})=\\prod_t p(x_t\\mid x_{<t})$, $p(x_t\\mid x_{<t})\\approx p(x_t\\mid x_{t-k:t-1})$',
+    'Offline: build θ ; Online: fixed θ + context': 'Offline: build $\\theta$ ; Online: fixed $\\theta$ + context',
+    'L_NLL=-Σ log pθ(xt|x<t)': '$\\mathcal{L}_{\\mathrm{NLL}}=-\\sum_t\\log p_\\theta(x_t\\mid x_{<t})$',
+    'PPL=exp(mean NLL)': '$\\mathrm{PPL}=\\exp(\\overline{\\mathrm{NLL}})$',
+    'p(w|h)=(C(h,w)+1)/(C(h)+|V|)': '$\\hat p(w\\mid h)=\\frac{C(h,w)+1}{C(h)+|V|}$',
+    'P(d|s)=P(s,d)/P(s)': '$P(d\\mid s)=\\frac{P(s,d)}{P(s)}$',
+    'P(A|B)=P(B|A)P(A)/P(B)': '$P(A\\mid B)=\\frac{P(B\\mid A)P(A)}{P(B)}$',
+    'E[Z]=Σ zP(z)': '$\\mathbb{E}[Z]=\\sum_z zP(z)$',
+    'p̂(w|h)=C(h,w)/C(h)': '$\\hat p(w\\mid h)=\\frac{C(h,w)}{C(h)}$',
+    'C(h,w)=0 ⇒ p̂(w|h)=0': '$C(h,w)=0\\Rightarrow\\hat p(w\\mid h)=0$',
+    'denominator=C(h)+|V|': '$\\text{denominator}=C(h)+|V|$',
+    'θ←θ-η∇J': '$\\theta\\leftarrow\\theta-\\eta\\nabla J$',
+    'E∈R|V|×d ; E[i]': '$E\\in\\mathbb{R}^{|V|\\times d}$, $E[i]$',
+    'W2(W1x)=(W2W1)x': '$W_2(W_1x)=(W_2W_1)x$',
+    'pi=e^zi/Σ e^zj': '$p_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}$',
+    '∂L/∂z=p-y': '$\\frac{\\partial\\mathcal{L}}{\\partial z}=p-y$',
+    '∇W2=δ2hᵀ ; δ1=(W2ᵀδ2)⊙φ\'(a)': '$\\nabla_{W_2}\\mathcal{L}=\\delta_2h^\\top$, $\\delta_1=(W_2^\\top\\delta_2)\\odot\\phi\'(a)$',
+    'ht=tanh(Wh h(t-1)+Wx xt+b)': '$h_t=\\tanh(W_hh_{t-1}+W_xx_t+b)$',
+    'Attn=softmax(QKᵀ/√dk)V': '$\\mathrm{Attn}=\\mathrm{softmax}(QK^\\top/\\sqrt{d_k})V$',
+    'scores/√dk': '$\\mathrm{scores}/\\sqrt{d_k}$',
+    'Aij generally ≠ Aji': '$A_{ij}\\ne A_{ji}$ in general',
+    'MHA=Concat(head1..headh)WO': '$\\mathrm{MHA}=\\mathrm{Concat}(\\mathrm{head}_1,\\ldots,\\mathrm{head}_h)W^O$',
+    'O(n²d)': '$O(n^2d)$',
+    'xi=e(xi)+pi': '$x_i=e(x_i)+p_i$',
+    '(Rm q)ᵀ(Rn k)=qᵀR(n-m)k': '$(R_mq)^\\top(R_nk)=q^\\top R_{n-m}k$',
+    'FFN=W2σ(W1x)': '$\\mathrm{FFN}=W_2\\sigma(W_1x)$',
+    'y=x+F(x) ; RMSNorm=γ⊙x/RMS(x)': '$y=x+F(x)$, $\\mathrm{RMSNorm}(x)=\\gamma\\odot x/\\mathrm{RMS}(x)$',
+    'p(·|x<t)=softmax(hfinal WU)': '$p(\\cdot\\mid x_{<t})=\\mathrm{softmax}(h_{\\mathrm{final}}W_U)$',
+    'S(Y)=Σ log P(yt|y<t)': '$S(Y)=\\sum_t\\log P(y_t\\mid y_{<t})$',
+    'p=softmax(z/T)': '$p=\\mathrm{softmax}(z/T)$',
+    'invalid logit=-∞': '$\\mathrm{invalid\\ logit}=-\\infty$',
+    'ot=softmax(qtK1:tᵀ/√dk)V1:t': '$o_t=\\mathrm{softmax}(q_tK_{1:t}^\\top/\\sqrt{d_k})V_{1:t}$',
+    'MKV=2L n nKV dh b': '$M_{KV}=2Ln n_{KV}d_hb$',
+    'L=-(1/|S|)Σ log pθ(yi|ci)': '$L=-\\frac{1}{|S|}\\sum_{i\\in S}\\log p_\\theta(y_i\\mid c_i)$',
+    'mt=β1m+1-β1g ; vt=β2v+1-β2g²': '$m_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t$, $v_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2$',
+    'θ=(1-ηλ)θ-ηd': '$\\theta=(1-\\eta\\lambda)\\theta-\\eta d$',
+    'ptrain=Σ αk pk': '$p_{\\mathrm{train}}=\\sum_k\\alpha_kp_k$',
+    'C≈6ND ; L=E+A/N^α+B/D^β': '$C\\approx6ND$, $L=E+A/N^\\alpha+B/D^\\beta$',
+    'W=W0+α/r BA ; params=r(din+dout)': '$W=W_0+\\frac{\\alpha}{r}BA$, $\\text{params}=r(d_{\\mathrm{in}}+d_{\\mathrm{out}})$',
+    'LSFT=-Σ log p(yt|x,y<t)': '$\\mathcal{L}_{\\mathrm{SFT}}=-\\sum_t\\log p_\\theta(y_t\\mid x,y_{<t})$',
+    'P(yw≻yl)=σ(rw-rl)': '$P(y_w\\succ y_l)=\\sigma(r(y_w)-r(y_l))$',
+    'max E[r]-β KL(πθ||πref)': '$\\max\\ \\mathbb{E}[r]-\\beta\\mathrm{KL}(\\pi_\\theta\\|\\pi_{\\mathrm{ref}})$',
+    'A=R-b': '$A=R-b$',
+    'L_DPO=-log σ(β[log πθ/πref differences])': '$\\mathcal{L}_{\\mathrm{DPO}}=-\\log\\sigma\\left(\\beta\\left[\\log\\frac{\\pi_\\theta(y_w)}{\\pi_{\\mathrm{ref}}(y_w)}-\\log\\frac{\\pi_\\theta(y_l)}{\\pi_{\\mathrm{ref}}(y_l)}\\right]\\right)$',
+    'y~pθ(y|s)': '$y\\sim p_\\theta(y\\mid s)$',
+    'F1=2PR/(P+R)': '$F_1=\\frac{2PR}{P+R}$',
+    'cos(a,b)=aᵀb/(||a|| ||b||)': '$\\cos(a,b)=\\frac{a^\\top b}{\\|a\\|\\|b\\|}$',
+    'Recall@k=|relevant∩top-k|/|relevant|': '$\\mathrm{Recall@}k=\\frac{|\\mathrm{relevant}\\cap\\mathrm{top}\\text{-}k|}{|\\mathrm{relevant}|}$',
+    'Agent=LLM+tools+memory+loop': '$\\mathrm{Agent}=\\mathrm{LLM}+\\mathrm{tools}+\\mathrm{memory}+\\mathrm{loop}$'
+  };
+  function cheatTex(f){ return CHEAT_TEX[f] || f; }
+
   window.mathify = mathify;
+  window.cheatTex = cheatTex;
 })();

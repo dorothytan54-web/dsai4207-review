@@ -507,7 +507,7 @@
         <div class="cheat-title">${esc(it.t)}</div>
         <div class="cheat-en"><span>EN</span>${esc(it.en)}</div>
         <div class="cheat-zh"><span>中</span>${esc(it.zh)}</div>
-        ${it.f?`<div class="cheat-formula">${esc(it.f)}</div>`:''}
+        ${it.f?`<div class="cheat-formula">${escAttr(window.cheatTex ? window.cheatTex(it.f) : it.f)}</div>`:''}
         <div class="cheat-tips">
           <div><b>Tip</b> ${esc(it.tipEn)}</div>
           <div><b>提示</b> ${esc(it.tipZh)}</div>
